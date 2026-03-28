@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>King Bingo - Final Master Version</title>
+    <style>
+        :root { --gold: #ffcc00; --bg: #0b0e11; --card: #1c2128; --green: #18a689; --red: #e74c3c; --white: #ffffff; }
+        body { background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; margin: 0; text-align: center; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        /* Header Stats */
+        .header { background: #000; padding: 12px; display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 2px solid var(--gold); position: sticky; top: 0; z-index: 1000; }
+        .header div { font-size: 10px; color: #aaa; }
+        .header span { display: block; color: var(--gold); font-weight: bold; font-size: 14px; }
+
+        /* Overlays */
+        .overlay { position: fixed; inset: 0; background: var(--bg); z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .login-box { background: var(--card); padding: 35px; border-radius: 25px; border: 1px solid var(--gold); width: 85%; max-width: 400px; box-shadow: 0 0 30px rgba(255,204,0,0.1); }
+
+        /* Grid for 400 numbers */
+        .grid-400 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; height: 180px; overflow-y: auto; background: #000; padding: 12px; margin: 15px; border: 1px solid #333; border-radius: 12px; }
+        .num-box { background: #1a1a1a; padding: 10px 0; font-size: 11px; border-radius: 5px; cursor: pointer; border: 1px solid #333; transition: 0.2s; }
+        .num-box.active { background: var(--gold); color: #000; font-weight: bold; border-color: #fff; transform: scale(0.95); }
+
+        /* Bingo Card Styling */
+        .bingo-card { background: var(--white); color: black; width: 92%; max-width: 350px; padding: 15px; border-radius: 15px; margin: 0 auto 20px auto; box-shadow: 0 8px 25px rgba(0,0,0,0.6); }
+        .grid-5x5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+        .cell { border: 1px solid #bbb; height: 45px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; cursor: pointer; border-radius: 4px; transition: 0.2s; }
+        .cell.marked { background: var(--green) !important; color: white; border-color: var(--green); transform: scale(0.95); }
+        .cell.free { background: #f0f0f0; color: #888; font-size: 10px; }
+
+        /* Buttons & Inputs */
+        .btn { padding: 15px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; color: white; width: 90%; margin: 10px auto; display: block; font-size: 16px; transition: 0.3s; }
+        .btn:active { transform: scale(0.98); }
+        input { width: 85%; padding: 14px; margin: 12px 0; background: #000; color: white; border: 1px solid #444; border-radius: 10px; text-align: center; font-size: 18px; }
+        
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--card); width: 90%; max-width: 400px; padding: 30px; border-radius: 25px; border: 2px solid var(--gold); z-index: 10000; box-shadow: 0 0 50px rgba(0,0,0,0.9); }
+        
+        #call-display { font-size: 90px; font-weight: 900; color: var(--gold); margin: 10px 0; text-shadow: 0 0 20px rgba(255,204,0,0.4); }
+        .status-msg { font-size: 14px; color: var(--gold); font-weight: bold; min-height: 20px; margin: 5px; }
+    </style>
+</head>
+<body ondblclick="triggerAdmin()">
+
+<div id="login-screen" class="overlay">
+    <div class="login-box">
+        <h1 style="color: var(--gold); letter-spacing: 2px;">KING BINGO</h1>
+        <p style="color: #888; font-size: 14px;">እንኳን ደህና መጡ! በስልክዎ ይግቡ</p>
+        <input type="number" id="u-phone" placeholder="09... / 07...">
+        <button class="btn" style="background: var(--gold); color: black;" onclick="initUser()">ወደ ጨዋታ ይግቡ</button>
+        <p style="font-size: 11px; color: #555; margin-top: 20px;">© 2026 King Bingo Pro</p>
+    </div>
+</div>
+
+<div id="app-shell" style="display:none;">
+    <div class="header">
+        <div>WALLET <span id="st-bal">0.00</span></div>
+        <div>PLAYERS <span id="st-p">114</span></div>
+        <div>ደራሽ <span id="st-prz">0.00</span></div>
+        <div>USER ID <span id="st-id">#--</span></div>
+    </div>
+
+    <div id="view-setup">
+        <div style="padding: 20px 0;">
+            <div id="timer-box" style="font-size: 40px; font-weight: bold; color: var(--gold);">30</div>
+            <div style="font-size: 12px; color: #777;">ጨዋታው ለመጀመር የቀረው ጊዜ</div>
+        </div>
+        <div class="grid-400" id="grid-main"></div>
+        <div id="selected-list" class="status-msg"></div>
+    </div>
+
+    <div id="view-play" style="display:none; padding-top: 15px;">
+        <div id="call-display">--</div>
+        <div id="cards-stack"></div>
+        <button class="btn" style="background: linear-gradient(45deg, #f39c12, #d35400); box-shadow: 0 4px 15px rgba(211,84,0,0.5);" onclick="verifyBingo()">BINGO!</button>
+    </div>
+
+    <div style="display: flex; width: 95%; margin: 15px auto; gap: 10px;">
+        <button class="btn" style="background: var(--green); margin:0;" onclick="openModal('modal-dep')">DEPOSIT</button>
+        <button class="btn" style="background: var(--red); margin:0;" onclick="openModal('modal-with')">WITHDRAW</button>
+    </div>
+</div>
+
+<div id="modal-adm" class="modal">
+    <h2 style="color: var(--gold);">ADMIN ACCESS</h2>
+    <div id="adm-gate">
+        <input type="password" id="adm-key" placeholder="Security Key">
+        <button class="btn" style="background: var(--gold); color: black;" onclick="accessAdmin()">አረጋግጥ</button>
+    </div>
+    <div id="adm-content" style="display:none;">
+        <div id="user-registry" style="text-align: left; font-size: 11px; max-height: 150px; overflow-y: auto; background: #000; padding: 10px; margin-bottom: 15px; border: 1px solid #333;"></div>
+        <input type="number" id="adm-target" placeholder="User ID">
+        <input type="number" id="adm-amount" placeholder="Amount (ብር)">
+        <button class="btn" style="background: var(--green);" onclick="admTopUp()">ብር ላክ</button>
+    </div>
+    <button onclick="closeModal('modal-adm')" style="background:none; border:none; color:#666; margin-top:10px;">ዝጋ</button>
+</div>
+
+<div id="modal-dep" class="modal">
+    <h2 style="color: var(--green);">ገንዘብ ማስገቢያ</h2>
+    <p style="font-size: 13px;">በ <b>0998012433</b> ብር ልከው Screenshot ይላኩ።</p>
+    <input type="number" id="dep-val" placeholder="የተላከው ብር">
+    <input type="file" id="dep-img" style="font-size: 12px;">
+    <button class="btn" style="background: var(--green);" onclick="submitDeposit()">ለአድሚን አሳውቅ</button>
+    <button onclick="closeModal('modal-dep')" style="background:none; border:none; color:#666;">ዝጋ</button>
+</div>
+
+<script>
+    const BOT_CONFIG = { token: "7617206551:AAHCRStJkYYgpGq1uMlTDUYxwLCBk6MXFSI", chat: "8165508430" };
+    let user = { id: "", bal: 0 }, game = { selected: [], draws: [], errors: 0, timer: 30, active: false };
+
+    // 1. Admin Trigger (Double Tap on Login)
+    function triggerAdmin() {
+        if(document.getElementById('login-screen').style.display !== 'none') openModal('modal-adm');
+    }
+
+    // 2. Initial Setup
+    function initUser() {
+        user.id = document.getElementById('u-phone').value;
+        if(user.id.length < 9) return alert("ትክክለኛ ስልክ ያስገቡ");
+        
+        let db = JSON.parse(localStorage.getItem('kb_pro_'+user.id)) || { bal: 50.0 };
+        user.bal = db.bal;
+        saveUser();
+
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-shell').style.display = 'block';
+        document.getElementById('st-id').innerText = "#" + user.id;
+        
+        syncUI();
+        renderGrid();
+        
+        setInterval(() => {
+            if(!game.active) {
+                game.timer--;
+                document.getElementById('timer-box').innerText = game.timer;
+                if(game.timer <= 0) {
+                    if(game.selected.length > 0) startMatch();
+                    else game.timer = 30;
+                }
+            }
+        }, 1000);
+    }
+
+    function renderGrid() {
+        const grid = document.getElementById('grid-main');
+        for(let i=1; i<=400; i++) {
+            let b = document.createElement('div');
+            b.className = 'num-box'; b.innerText = i;
+            b.onclick = () => {
+                if(game.selected.includes(i)) {
+                    game.selected = game.selected.filter(x => x !== i);
+                    b.classList.remove('active');
+                } else {
+                    if(game.selected.length >= 3) return alert("ከ 3 ካርቴላ በላይ አይፈቀድም");
+                    game.selected.push(i);
+                    b.classList.add('active');
+                }
+                document.getElementById('selected-list').innerText = game.selected.length ? "ካርቴላ፡ " + game.selected.join(", ") : "";
+                document.getElementById('st-prz').innerText = ((114 * 10 * game.selected.length) - 70).toFixed(2);
+            };
+            grid.appendChild(b);
+        }
+    }
+
+    // 3. Game Logic
+    function startMatch() {
+        let cost = game.selected.length * 10;
+        if(user.bal < cost) return alert("በቂ ብር የለም!");
+
+        user.bal -= cost; saveUser(); syncUI();
+        game.active = true;
+        document.getElementById('view-setup').style.display = 'none';
+        document.getElementById('view-play').style.display = 'block';
+
+        const stack = document.getElementById('cards-stack');
+        game.selected.forEach(s => {
+            let data = generateValidCard(); // No duplicates guaranteed
+            let html = `<div class="bingo-card"><div style="font-weight:bold;margin-bottom:5px">CARD #${s}</div><div class="grid-5x5">`;
+            data.flat().forEach(v => {
+                html += `<div class="cell ${v==='*'?'free':''}" onclick="mark(this, ${v==='*'?0:v})">${v==='*'?'FREE':v}</div>`;
+            });
+            stack.innerHTML += html + `</div></div>`;
+        });
+
+        beginDrawing();
+    }
+
+    function beginDrawing() {
+        let nums = Array.from({length: 75}, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+        let i = 0;
+        let loop = setInterval(() => {
+            if(!game.active || i >= 75) { clearInterval(loop); return; }
+            let current = nums[i++];
+            game.draws.push(current);
+            document.getElementById('call-display').innerText = current;
+            
+            // Voice Calling (Amharic Style Prefix)
+            let letter = current <= 15 ? 'B' : current <= 30 ? 'I' : current <= 45 ? 'N' : current <= 60 ? 'G' : 'O';
+            let msg = new SpeechSynthesisUtterance(`${letter} ${current}`);
+            msg.rate = 0.9;
+            window.speechSynthesis.speak(msg);
+
+            // Bot Winner Simulation
+            if(i > 36 && Math.random() < 0.05) {
+                clearInterval(loop);
+                alert("BINGO! ተጫዋች 'ኪያ' አሸንፋለች።");
+                location.reload();
+            }
+        }, 3500);
+    }
+
+    function mark(el, val) {
+        if(val === 0 || game.draws.includes(val)) {
+            el.classList.add('marked');
+        } else {
+            game.errors++;
+            alert("ያልተጠራ ቁጥር! ቀሪ ሙከራ፡ " + (3 - game.errors));
+            if(game.errors >= 3) { alert("ታግደዋል!"); location.reload(); }
+        }
+    }
+
+    function verifyBingo() {
+        let prize = parseFloat(document.getElementById('st-prz').innerText);
+        user.bal += prize;
+        saveUser();
+        alert("CONGRATS! " + prize + " ብር ወደ ዋሌትዎ ገብቷል።");
+        location.reload();
+    }
+
+    // 4. Utility Functions
+    function generateValidCard() {
+        let card = [];
+        for(let col=0; col<5; col++) {
+            let colNums = [];
+            while(colNums.length < 5) {
+                let n = Math.floor(Math.random() * 15) + (col * 15) + 1;
+                if(!colNums.includes(n)) colNums.push(n);
+            }
+            card.push(colNums.sort((a,b)=>a-b));
+        }
+        let rows = Array.from({length:5}, (_,i) => card.map(c => c[i]));
+        rows[2][2] = '*';
+        return rows;
+    }
+
+    function accessAdmin() {
+        if(document.getElementById('adm-key').value === "fuadjemal21@#") {
+            document.getElementById('adm-gate').style.display = 'none';
+            document.getElementById('adm-content').style.display = 'block';
+            refreshAdminList();
+        } else alert("Error!");
+    }
+
+    function refreshAdminList() {
+        let div = document.getElementById('user-registry'); div.innerHTML = "";
+        for(let k in localStorage) if(k.startsWith('kb_pro_')) {
+            let d = JSON.parse(localStorage.getItem(k));
+            div.innerHTML += `<div>👤 ID: ${k.replace('kb_pro_','')} | 💰 ${d.bal} ETB</div>`;
+        }
+    }
+
+    function admTopUp() {
+        let target = document.getElementById('adm-target').value;
+        let amt = parseFloat(document.getElementById('adm-amount').value);
+        let data = JSON.parse(localStorage.getItem('kb_pro_'+target));
+        if(data) {
+            data.bal += amt;
+            localStorage.setItem('kb_pro_'+target, JSON.stringify(data));
+            alert("ተሳክቷል!"); refreshAdminList();
+        } else alert("User Not Found");
+    }
+
+    function submitDeposit() {
+        let amt = document.getElementById('dep-val').value;
+        fetch(`https://api.telegram.org/bot${BOT_CONFIG.token}/sendMessage?chat_id=${BOT_CONFIG.chat}&text=${encodeURIComponent("📥 DEPOSIT\nUser: #"+user.id+"\nAmount: "+amt+" ETB\nScreenshot Ready")}`);
+        alert("ጥያቄዎ ተልኳል!"); closeModal('modal-dep');
+    }
+
+    function saveUser() { localStorage.setItem('kb_pro_'+user.id, JSON.stringify({bal: user.bal})); }
+    function syncUI() { document.getElementById('st-bal').innerText = user.bal.toFixed(2); }
+    function openModal(id) { document.getElementById(id).style.display = 'block'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+</script>
+</body>
+</html>
